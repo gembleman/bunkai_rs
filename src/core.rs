@@ -591,20 +591,18 @@ fn scan_all_with<E: Emit>(chars: &[char], out: &mut E) {
                     if i == 0 || emoji_lookup(chars[i - 1] as u32) == EMOJI_ABSENT {
                         scan_emoji_run(chars, len, i, out);
                     }
-                } else if is_ws(ch) {
-                    if i == 0 || !is_ws(chars[i - 1]) {
-                        let start = i;
-                        let mut j = i;
-                        let mut has_newline = false;
-                        while j < len && is_ws(chars[j]) {
-                            if chars[j] == '\n' {
-                                has_newline = true;
-                            }
-                            j += 1;
+                } else if is_ws(ch) && (i == 0 || !is_ws(chars[i - 1])) {
+                    let start = i;
+                    let mut j = i;
+                    let mut has_newline = false;
+                    while j < len && is_ws(chars[j]) {
+                        if chars[j] == '\n' {
+                            has_newline = true;
                         }
-                        if has_newline {
-                            out.emit(Kind::Linebreak, start, j);
-                        }
+                        j += 1;
+                    }
+                    if has_newline {
+                        out.emit(Kind::Linebreak, start, j);
                     }
                 }
             }
@@ -1195,10 +1193,10 @@ fn cjk_skip_ok(bytes: &[u8], b: usize) -> bool {
     if (0xE4..=0xE9).contains(&lead) {
         return true;
     }
-    if lead == 0xE3 {
-        if let Some(&second) = bytes.get(b + 1) {
-            return (0x81..=0x83).contains(&second);
-        }
+    if lead == 0xE3
+        && let Some(&second) = bytes.get(b + 1)
+    {
+        return (0x81..=0x83).contains(&second);
     }
     false
 }
@@ -1313,24 +1311,22 @@ fn scan_bounds_bytes(text: &str, active: &mut Vec<Bound>, linebreaks: &mut Vec<(
                     if !prev_is_emoji {
                         scan_emoji_run_bytes(bytes, len, b, active);
                     }
-                } else if is_ws(ch) {
-                    if !prev.is_some_and(is_ws) {
-                        let start = b;
-                        let mut j = b;
-                        let mut has_newline = false;
-                        while j < len {
-                            let (wc, wn) = char_at_byte(bytes, j);
-                            if !is_ws(wc) {
-                                break;
-                            }
-                            if wc == '\n' {
-                                has_newline = true;
-                            }
-                            j += wn;
+                } else if is_ws(ch) && !prev.is_some_and(is_ws) {
+                    let start = b;
+                    let mut j = b;
+                    let mut has_newline = false;
+                    while j < len {
+                        let (wc, wn) = char_at_byte(bytes, j);
+                        if !is_ws(wc) {
+                            break;
                         }
-                        if has_newline {
-                            linebreaks.push((start, j));
+                        if wc == '\n' {
+                            has_newline = true;
                         }
+                        j += wn;
+                    }
+                    if has_newline {
+                        linebreaks.push((start, j));
                     }
                 }
             }
